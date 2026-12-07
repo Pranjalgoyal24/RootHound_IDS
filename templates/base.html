@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}{{ app_name }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="top-header">
+    <div class="top-header-inner">
+      <a href="{{ url_for('web.dashboard') }}" class="brand-link">
+        <img src="{{ url_for('static', filename='images/roothound-mark.svg') }}" alt="RootHound">
+        <span>RootHound</span>
+        <span class="version-tag">IDS v{{ app_version }}</span>
+      </a>
+
+      <nav class="top-nav" aria-label="Primary Navigation">
+        <a href="{{ url_for('web.dashboard') }}" class="{% if active_page == 'dashboard' %}active{% endif %}">Overview</a>
+        <a href="{{ url_for('web.alerts_page') }}" class="{% if active_page == 'alerts' %}active{% endif %}">Alerts</a>
+        <a href="{{ url_for('web.processes_page') }}" class="{% if active_page == 'processes' %}active{% endif %}">Processes</a>
+        <a href="{{ url_for('web.timeline_page') }}" class="{% if active_page == 'timeline' %}active{% endif %}">Timeline</a>
+        <a href="{{ url_for('web.system_health_page') }}" class="{% if active_page == 'system_health' %}active{% endif %}">System Health</a>
+      </nav>
+
+      <div class="header-actions">
+        <a href="{{ url_for('api.api_overview') }}" class="btn btn-ghost btn-sm mono" target="_blank" rel="noopener">API</a>
+        <form method="post" action="{{ url_for('web.trigger_scan_route') }}" class="inline-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-white btn-sm">Run Live Scan</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

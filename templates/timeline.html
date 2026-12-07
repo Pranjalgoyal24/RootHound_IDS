@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Timeline | {{ app_name }}{% endblock %}
+{% block breadcrumb %}Security Timeline{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Security Timeline</h1>
+    <p class="subtitle">Chronological stream across Event ID 4625 logs, flagged processes, and correlated alerts.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('web.timeline_page') }}" class="filter-form">
+    <label class="field">
+      Event Type
+      <select name="type">
+        <option value="">All Event Types</option>
+        <option value="Alert" {% if filters.type == 'Alert' %}selected{% endif %}>Alert</option>
+        <option value="Failed Logon" {% if filters.type == 'Failed Logon' %}selected{% endif %}>Failed Logon</option>
+        <option value="Suspicious Process" {% if filters.type == 'Suspicious Process' %}selected{% endif %}>Suspicious Process</option>
+      </select>
+    </label>
+    <label class="field">
+      Severity
+      <select name="severity">
+        <option value="">All Severities</option>
+        {% for sev in severities %}
+          <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('web.timeline_page') }}" class="btn btn-ghost">Reset</a>
+  </form>
+
+  {% if timeline %}
+    <div class="timeline-rail">
+      {% for entry in timeline %}
+        <article class="timeline-node">
+          <span class="timeline-dot dot-{{ entry.severity|lower }}"></span>
+          <div class="timeline-meta">
+            <span class="mono tabular">{{ entry.timestamp }}</span>
+            <span class="badge badge-{{ entry.severity|lower }}">{{ entry.severity }}</span>
+            <span class="badge badge-info">{{ entry.event_type }}</span>
+            <span class="mono">{{ entry.source }}</span>
+          </div>
+          <div class="timeline-title">{{ entry.description }}</div>
+          {% if entry.details %}
+            <div class="timeline-sub mono">{{ entry.details }}</div>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">No timeline events recorded yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

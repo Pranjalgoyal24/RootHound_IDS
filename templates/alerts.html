@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Alerts | {{ app_name }}{% endblock %}
+{% block breadcrumb %}Alerts &amp; Incident Triage{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Security Alerts</h1>
+    <p class="subtitle">Rule-based brute-force and contextual process alerts with evidence, MITRE mapping, and triage workflow.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('web.alerts_page') }}" class="filter-form">
+    <label class="field">
+      Severity
+      <select name="severity">
+        <option value="">All Severities</option>
+        {% for sev in severities %}
+          <option value="{{ sev }}" {% if filters.severity == sev %}selected{% endif %}>{{ sev }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      Category
+      <select name="category">
+        <option value="">All Categories</option>
+        <option value="Brute Force" {% if filters.category == 'Brute Force' %}selected{% endif %}>Brute Force</option>
+        <option value="Suspicious Process" {% if filters.category == 'Suspicious Process' %}selected{% endif %}>Suspicious Process</option>
+      </select>
+    </label>
+    <label class="field">
+      Status
+      <select name="status">
+        <option value="">All Statuses</option>
+        {% for st in statuses %}
+          <option value="{{ st }}" {% if filters.status == st %}selected{% endif %}>{{ st }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      Date
+      <input type="date" name="date" value="{{ filters.date }}">
+    </label>
+    <button type="submit" class="btn btn-primary">Apply Filters</button>
+    <a href="{{ url_for('web.alerts_page') }}" class="btn btn-ghost">Reset</a>
+  </form>
+
+  {% if alerts %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Alert &amp; Timestamp</th>
+            <th>Category</th>
+            <th>Severity / Score</th>
+            <th>Source</th>
+            <th>Findings &amp; Evidence</th>
+            <th>MITRE</th>
+            <th>Triage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+            <tr>
+              <td>
+                <div class="mono">{{ alert.alert_uid }}</div>
+                <div class="kpi-meta mono tabular">{{ alert.timestamp }}</div>
+              </td>
+              <td>{{ alert.category }}</td>
+              <td>
+                <span class="badge badge-{{ alert.severity|lower }}">{{ alert.severity }}</span>
+                <div class="score-wrap">
+                  <span class="kpi-meta tabular">{{ alert.risk_score }}/100 · {{ alert.confidence }}</span>
+                  <div class="progress-track">
+                    <div class="progress-fill fill-{{ alert.severity|lower }}" data-pct="{{ alert.risk_score }}"></div>
+                  </div>
+                </div>
+              </td>
+              <td>{{ alert.source_info }}</td>
+              <td class="truncate-cmd">
+                <div><strong>{{ alert.title }}</strong></div>
+                <div class="kpi-meta">{{ alert.description }}</div>
+                <details class="evidence-details">
+                  <summary>Inspect Evidence &amp; Remediation</summary>
+                  <div class="evidence-box">
+                    {% if alert.evidence %}
+                      <div><strong>Evidence:</strong> <span class="mono">{{ alert.evidence }}</span></div>
+                    {% endif %}
+                    {% if alert.rule_name %}
+                      <div><strong>Rule:</strong> {{ alert.rule_name }}</div>
+                    {% endif %}
+                    {% if alert.recommendation %}
+                      <div><strong>Recommended Action:</strong> {{ alert.recommendation }}</div>
+                    {% endif %}
+                  </div>
+                </details>
+              </td>
+              <td>
+                {% if alert.mitre_id %}
+                  <span class="mitre-pill">{{ alert.mitre_id }}</span>
+                  <div class="kpi-meta">{{ alert.mitre_name }}</div>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                <div><span class="badge badge-{{ alert.status|lower }}">{{ alert.status }}</span></div>
+                <div class="actions-bar">
+                  {% if alert.status != 'Acknowledged' %}
+                    <form method="post" action="{{ url_for('web.update_alert_status_route', alert_uid=alert.alert_uid) }}" class="inline-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="status" value="Acknowledged">
+                      <button type="submit" class="btn btn-sm">Acknowledge</button>
+                    </form>
+                  {% endif %}
+                  {% if alert.status != 'Resolved' %}
+                    <form method="post" action="{{ url_for('web.update_alert_status_route', alert_uid=alert.alert_uid) }}" class="inline-form">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="status" value="Resolved">
+                      <button type="submit" class="btn btn-sm btn-primary">Resolve</button>
+                    </form>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">No alerts match the selected filters.</p>
+  {% endif %}
+</div>
+{% endblock %}

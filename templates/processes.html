@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Processes | {{ app_name }}{% endblock %}
+{% block breadcrumb %}Process Telemetry{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Process Monitoring</h1>
+    <p class="subtitle">Contextual evaluation of running Windows processes (ordinary utilities are never flagged by name alone).</p>
+  </div>
+  <form method="post" action="{{ url_for('web.trigger_scan_route') }}" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-primary">Refresh Process Scan</button>
+  </form>
+</div>
+
+<div class="panel">
+  <form method="get" action="{{ url_for('web.processes_page') }}" class="filter-form">
+    <label class="field">
+      Search Process / Path / Command
+      <input type="text" name="q" value="{{ search }}" placeholder="e.g. powershell, certutil, temp">
+    </label>
+    <label class="field">
+      View Scope
+      <select name="suspicious">
+        <option value="" {% if not suspicious_only %}selected{% endif %}>All Scanned Processes ({{ processes|length }})</option>
+        <option value="1" {% if suspicious_only %}selected{% endif %}>Flagged Indicators Only</option>
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">Filter</button>
+    <a href="{{ url_for('web.processes_page') }}" class="btn btn-ghost">Reset</a>
+  </form>
+
+  {% if processes %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>PID / PPID</th>
+            <th>Process</th>
+            <th>Severity</th>
+            <th>Executable Path</th>
+            <th>Command Line (Sanitized)</th>
+            <th>Contextual Assessment</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for proc in processes %}
+            <tr>
+              <td class="mono tabular">{{ proc.pid }} / {{ proc.ppid or '—' }}</td>
+              <td>
+                <strong>{{ proc.name }}</strong>
+                <div class="kpi-meta mono tabular">{{ proc.create_time or '' }}</div>
+              </td>
+              <td><span class="badge badge-{{ proc.severity|lower }}">{{ proc.severity }}</span></td>
+              <td class="mono truncate-cmd" title="{{ proc.exe_path or '' }}">{{ proc.exe_path or 'Access Restricted' }}</td>
+              <td class="mono truncate-cmd" title="{{ proc.cmdline or '' }}">{{ proc.cmdline or '—' }}</td>
+              <td class="truncate-cmd">
+                <div>{{ proc.explanation }}</div>
+                {% if proc.mitre_id %}
+                  <div class="kpi-meta">
+                    <span class="mitre-pill">{{ proc.mitre_id }}</span>
+                    {{ proc.mitre_name }}
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">No process observations stored yet. Click "Refresh Process Scan" to inspect running processes.</p>
+  {% endif %}
+</div>
+{% endblock %}

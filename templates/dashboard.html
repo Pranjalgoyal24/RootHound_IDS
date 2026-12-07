@@ -1,194 +1,305 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>RootHound | System Intrusion Dashboard</title>
-    <style>
-        body {
-            margin: 0;
-            font-family: 'Segoe UI', Roboto, sans-serif;
-            background-color: #eef1f4;
-            color: #333;
-        }
+{% extends "base.html" %}
+{% block title %}Overview | {{ app_name }}{% endblock %}
 
-        header {
-            background-color: #1f2937;
-            color: white;
-            padding: 20px 40px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-        }
+{% block content %}
+<section class="vault-hero">
+  <canvas id="vaultMatrixBg" class="vault-matrix-bg"></canvas>
 
-        header h1 {
-            margin: 0;
-            font-size: 24px;
-            font-weight: 500;
-        }
+  <div class="vault-hero-content">
+    <span class="hero-eyebrow">
+      <span class="pulse-dot"></span>
+      Localhost Host-Based Intrusion Detection
+    </span>
 
-        .container {
-            max-width: 1000px;
-            margin: 40px auto;
-            padding: 0 20px;
-        }
+    <h1>Simple host protection for Windows endpoints</h1>
+    <p class="vault-hero-sub">
+      RootHound correlates Windows Security Event Logs, contextual process execution, and
+      evidence-backed MITRE ATT&amp;CK telemetry into one local SQLite-backed console.
+    </p>
 
-        .section {
-            background-color: white;
-            border-radius: 8px;
-            padding: 25px 30px;
-            margin-bottom: 35px;
-            box-shadow: 0 1px 6px rgba(0,0,0,0.05);
-        }
-
-        .section h2 {
-            margin-top: 0;
-            font-size: 18px;
-            border-bottom: 2px solid #dce3ea;
-            padding-bottom: 10px;
-            margin-bottom: 20px;
-            color: #1f2937;
-        }
-
-        ul {
-            list-style-type: none;
-            padding-left: 0;
-        }
-
-        li {
-            background-color: #f5f7fa;
-            padding: 12px 15px;
-            margin-bottom: 8px;
-            border-radius: 5px;
-            font-size: 14px;
-            line-height: 1.5;
-            border-left: 4px solid #3b82f6;
-            word-wrap: break-word;
-        }
-
-        p {
-            color: #666;
-            font-size: 14px;
-        }
-
-        .timestamp {
-            font-size: 12px;
-            color: #999;
-            margin-right: 10px;
-            display: inline-block;
-            width: 160px;
-        }
-
-        .category {
-            font-weight: 600;
-            color: #374151;
-        }
-
-        @media (max-width: 600px) {
-            .timestamp {
-                display: block;
-                margin-bottom: 5px;
-            }
-        }
-    </style>
-</head>
-<body>
-
-<header>
-    <h1>RootHound Intrusion Detection Dashboard</h1>
-</header>
-
-<div class="container">
-
-    <div class="section">
-        <h2>Brute Force Detection</h2>
-        {% if alerts %}
-            <ul>
-            {% for alert in alerts %}
-                <li>
-                    Brute force detected from <b>{{ alert.ip }}</b> with <b>{{ alert.count }}</b> failed attempts.
-                    <ul>
-                        {% for t in alert.times %}
-                            <li class="timestamp">{{ t }}</li>
-                        {% endfor %}
-                    </ul>
-                </li>
-            {% endfor %}
-            </ul>
-        {% else %}
-            <p>No brute force login attempts detected.</p>
-        {% endif %}
+    <div class="hero-cta-row">
+      <form method="post" action="{{ url_for('web.trigger_scan_route') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-emerald">Run Live Host Scan</button>
+      </form>
+      <form method="post" action="{{ url_for('web.trigger_simulation_route') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn">Load Safe Test Scenario</button>
+      </form>
+      <form method="post" action="{{ url_for('web.clear_simulation_route') }}" class="inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-ghost">Clear Test Data</button>
+      </form>
     </div>
 
-    <div class="section">
-        <h2>USB Event Logs</h2>
-        {% if usb_logs %}
-            <ul>
-            {% for log in usb_logs %}
-                <li>{{ log }}</li>
-            {% endfor %}
-            </ul>
-        {% else %}
-            <p>No USB activity found in recent logs.</p>
-        {% endif %}
-    </div>
+    <div class="vault-stage">
+      <div class="vault-col vault-col-left">
+        <a href="{{ url_for('web.timeline_page') }}" class="callout-card">
+          <div class="callout-tag">
+            <span>Event 4625 Logs</span>
+            <span>&rarr;</span>
+          </div>
+          <div class="callout-metric tabular">{{ metrics.failed_logons }} Failed Logons</div>
+          <div class="callout-desc">Sliding-window credential brute-force correlation</div>
+        </a>
 
-    <div class="section">
-        <h2>Suspicious Process Detection</h2>
-        {% if process_logs %}
-            <ul>
-            {% for log in process_logs %}
-                <li>{{ log }}</li>
-            {% endfor %}
-            </ul>
-        {% else %}
-            <p>No suspicious processes detected recently.</p>
-        {% endif %}
+        <a href="{{ url_for('web.processes_page') }}" class="callout-card">
+          <div class="callout-tag">
+            <span>Process Isolation</span>
+            <span>&rarr;</span>
+          </div>
+          <div class="callout-metric tabular">{{ metrics.suspicious_processes }} / {{ metrics.total_processes }} Flagged</div>
+          <div class="callout-desc">Contextual LOLBin &amp; command-line inspection</div>
+        </a>
+      </div>
+
+      <div class="vault-core-wrap">
+        <canvas id="vaultCoreCanvas" class="vault-core-canvas"></canvas>
+      </div>
+
+      <div class="vault-col vault-col-right">
+        <a href="{{ url_for('web.alerts_page') }}" class="callout-card">
+          <div class="callout-tag">
+            <span>Centralized Alerts</span>
+            <span>&rarr;</span>
+          </div>
+          <div class="callout-metric tabular">{{ metrics.active_alerts }} Active Alerts</div>
+          <div class="callout-desc">{{ metrics.high_critical_alerts }} High / Critical prioritized</div>
+        </a>
+
+        <a href="{{ url_for('web.system_health_page') }}" class="callout-card">
+          <div class="callout-tag">
+            <span>Host Telemetry</span>
+            <span>&rarr;</span>
+          </div>
+          <div class="callout-metric tabular">CPU {{ health.cpu_percent }}% &middot; RAM {{ health.ram_percent }}%</div>
+          <div class="callout-desc">{{ health.monitoring_status }}</div>
+        </a>
+      </div>
     </div>
-<div class="section">
-    <h2>Mapped MITRE ATT&CK Techniques</h2>
-    {% if mitre_logs %}
-        <ul>
-        {% for entry in mitre_logs %}
-            <li>
-                <b>{{ entry.process }}</b> (PID: {{ entry.pid }}) — 
-                {{ entry.command }} <br>
-                <span class="timestamp">MITRE Technique:</span> {{ entry.technique }}
-            </li>
-        {% endfor %}
-        </ul>
-    {% else %}
-        <p>No MITRE techniques detected in running processes.</p>
-    {% endif %}
+  </div>
+</section>
+
+<div class="status-strip">
+  <div class="status-item">
+    <span class="pulse-dot"></span>
+    <span><strong>Telemetry:</strong> {{ health.monitoring_status }}</span>
+  </div>
+  <div class="status-item">
+    <span><strong>Last Collection:</strong> <span class="mono tabular">{{ health.last_collection_at }}</span></span>
+  </div>
+  <div class="status-item">
+    <span><strong>Status:</strong> <span class="badge badge-info">{{ health.last_collection_status }}</span></span>
+  </div>
 </div>
 
-    <div class="section">
-        <h2>System Activity Timeline</h2>
-        {% if timeline %}
-            <ul>
-            {% for category, time, log in timeline %}
-                <li>
-                    <span class="timestamp">{{ time.strftime('%Y-%m-%d %H:%M:%S') }}</span>
-                    <span class="category">{{ category }}</span> - {{ log }}
-                </li>
-            {% endfor %}
-            </ul>
-        {% else %}
-            <p>No timeline data available at this moment.</p>
-        {% endif %}
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Events Stored</span>
+      <span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
     </div>
+    <div class="kpi-value tabular">{{ metrics.total_events }}</div>
+    <div class="kpi-meta">Persisted locally in SQLite</div>
+  </div>
 
-</div>
-    <div class="section">
-    <h2>System Analysis Summary</h2>
+  <div class="kpi-card kpi-warn">
+    <div class="kpi-top">
+      <span class="kpi-label">Failed Logons</span>
+      <span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+    </div>
+    <div class="kpi-value tabular">{{ metrics.failed_logons }}</div>
+    <div class="kpi-meta">Windows Event ID 4625</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Flagged Processes</span>
+      <span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg></span>
+    </div>
+    <div class="kpi-value tabular">{{ metrics.suspicious_processes }}</div>
+    <div class="kpi-meta">Out of {{ metrics.total_processes }} latest scanned</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Active Alerts</span>
+      <span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg></span>
+    </div>
+    <div class="kpi-value tabular">{{ metrics.active_alerts }}</div>
+    <div class="kpi-meta">New or Acknowledged</div>
+  </div>
+
+  <div class="kpi-card {% if metrics.high_critical_alerts > 0 %}kpi-critical{% endif %}">
+    <div class="kpi-top">
+      <span class="kpi-label">High / Critical</span>
+      <span class="kpi-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+    </div>
+    <div class="kpi-value tabular">{{ metrics.high_critical_alerts }}</div>
+    <div class="kpi-meta">Priority triage required</div>
+  </div>
+</section>
+
+<section class="grid-12">
+  <div class="panel col-6">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Security Events Over Time</h2>
+        <span class="panel-sub">Hourly failed-logon volume from SQLite telemetry</span>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="eventsChart"></canvas>
+    </div>
+  </div>
+
+  <div class="panel col-3">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Alert Severity</h2>
+        <span class="panel-sub">Distribution across tiers</span>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="severityChart"></canvas>
+    </div>
+    <div class="chart-legend">
+      <span class="legend-item"><span class="legend-swatch swatch-critical"></span>Critical ({{ metrics.severity_distribution.Critical }})</span>
+      <span class="legend-item"><span class="legend-swatch swatch-high"></span>High ({{ metrics.severity_distribution.High }})</span>
+      <span class="legend-item"><span class="legend-swatch swatch-medium"></span>Medium ({{ metrics.severity_distribution.Medium }})</span>
+      <span class="legend-item"><span class="legend-swatch swatch-low"></span>Low ({{ metrics.severity_distribution.Low }})</span>
+    </div>
+  </div>
+
+  <div class="panel col-3">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Detection Categories</h2>
+        <span class="panel-sub">Alerts by engine module</span>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="categoryChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="grid-12">
+  <div class="panel col-5">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Analyst Summary</h2>
+        <span class="panel-sub">Evidence-backed posture snapshot</span>
+      </div>
+      <a href="{{ url_for('web.system_health_page') }}" class="panel-link">Health &amp; Rules &rarr;</a>
+    </div>
     {% if summary %}
-        <ul>
+      <ul class="summary-list">
         {% for line in summary %}
-            <li>{{ line }}</li>
+          <li>
+            <span class="summary-bullet"></span>
+            <span>{{ line }}</span>
+          </li>
         {% endfor %}
-        </ul>
+      </ul>
     {% else %}
-        <p>No summary available.</p>
+      <p class="empty-state">No analysis summary available yet.</p>
     {% endif %}
-</div>
+  </div>
 
+  <div class="panel col-7">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Recent Security Activity</h2>
+        <span class="panel-sub">Latest correlated events and process hits</span>
+      </div>
+      <a href="{{ url_for('web.timeline_page') }}" class="panel-link">Full Timeline &rarr;</a>
+    </div>
+    {% if timeline %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Type</th>
+              <th>Severity</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in timeline[:6] %}
+              <tr>
+                <td class="mono tabular">{{ item.timestamp }}</td>
+                <td>{{ item.event_type }}</td>
+                <td><span class="badge badge-{{ item.severity|lower }}">{{ item.severity }}</span></td>
+                <td>{{ item.description }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No activity recorded yet. Run a live scan or load the safe test scenario.</p>
+    {% endif %}
+  </div>
+</section>
 
-</body>
-</html>
+<section class="panel">
+  <div class="panel-header">
+    <div class="panel-title-wrap">
+      <h2>Recent Security Alerts</h2>
+      <span class="panel-sub">Deduplicated detections scored by the risk engine</span>
+    </div>
+    <a href="{{ url_for('web.alerts_page') }}" class="panel-link">Manage &amp; Triage Alerts &rarr;</a>
+  </div>
+  {% if alerts %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Alert ID</th>
+            <th>Timestamp</th>
+            <th>Category</th>
+            <th>Severity</th>
+            <th>Risk Score</th>
+            <th>Source</th>
+            <th>MITRE</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in alerts %}
+            <tr>
+              <td class="mono">{{ alert.alert_uid }}</td>
+              <td class="mono tabular">{{ alert.timestamp }}</td>
+              <td>{{ alert.category }}</td>
+              <td><span class="badge badge-{{ alert.severity|lower }}">{{ alert.severity }}</span></td>
+              <td>
+                <div class="score-wrap">
+                  <span class="mono tabular">{{ alert.risk_score }}/100</span>
+                  <div class="progress-track">
+                    <div class="progress-fill fill-{{ alert.severity|lower }}" data-pct="{{ alert.risk_score }}"></div>
+                  </div>
+                </div>
+              </td>
+              <td>{{ alert.source_info }}</td>
+              <td>
+                {% if alert.mitre_id %}
+                  <span class="mitre-pill">{{ alert.mitre_id }}</span>
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td><span class="badge badge-{{ alert.status|lower }}">{{ alert.status }}</span></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="empty-state">No security alerts have been triggered.</p>
+  {% endif %}
+</section>
+
+<script id="chart-data" type="application/json">{{ chart_payload | tojson }}</script>
+{% endblock %}

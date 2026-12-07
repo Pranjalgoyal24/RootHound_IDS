@@ -1,28 +1,31 @@
-import psutil
+"""Optional standalone CLI live process monitor for RootHound IDS 2.0."""
+
+from __future__ import annotations
+
 import time
 
-SUSPICIOUS_KEYWORDS = ['mimikatz', 'keylogger', 'backdoor', 'meterpreter', 'hacktool']
+from agent.process_scanner import scan_suspicious_processes
 
-def monitor_processes(interval=5):
-    seen = set()
 
-    while True:
-        for proc in psutil.process_iter(['pid', 'name', 'exe']):
-            try:
-                pid = proc.info['pid']
-                name = proc.info['name']
-                exe = proc.info.get('exe', '')
+def monitor_processes(interval: int = 5, iterations: int | None = None) -> None:
+    """Continuously poll running processes using contextual detection rules."""
+    seen: set[tuple[int, str]] = set()
+    count = 0
 
-                identifier = (pid, name)
-                if identifier not in seen:
-                    seen.add(identifier)
+    while iterations is None or count < iterations:
+        scan_result = scan_suspicious_processes()
+        for proc in scan_result["suspicious_processes"]:
+            identifier = (proc["pid"], proc["name"])
+            if identifier not in seen:
+                seen.add(identifier)
+                print(
+                    f"[{proc['severity']}] {proc['name']} (PID: {proc['pid']}) — "
+                    f"{proc.get('exe_path') or 'Path unavailable'} | {proc['explanation']}"
+                )
+        count += 1
+        if iterations is None or count < iterations:
+            time.sleep(interval)
 
-                    # Check if suspicious
-                    if any(keyword in name.lower() for keyword in SUSPICIOUS_KEYWORDS):
-                        print(f"[ Suspicious Process] {name} (PID: {pid}) — Executable: {exe}")
-                    elif 'temp' in exe.lower() or 'appdata' in exe.lower():
-                        print(f"[ Unusual Path] {name} (PID: {pid}) — {exe}")
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                continue
 
-        time.sleep(interval)
+if __name__ == "__main__":  # pragma: no cover
+    monitor_processes()

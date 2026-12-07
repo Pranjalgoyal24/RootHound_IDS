@@ -1,48 +1,67 @@
-from agent.collect_logs import collect_logs
-from datetime import datetime
-from collections import defaultdict
+"""Chronological security timeline builder backed by SQLite telemetry."""
 
-def clean_message(raw):
-    """
-    Extract meaningful content from raw log.
-    """
-    if "%%2304" in raw or "0xc000006d" in raw:
-        return "Failed login attempt detected"
-    elif "cmd.exe" in raw.lower():
-        return "Command prompt executed"
-    elif "powershell" in raw.lower():
-        return "PowerShell activity observed"
-    elif "logon" in raw.lower():
-        return "User logon event"
-    return "Suspicious system activity"
+from __future__ import annotations
 
-def build_timeline():
-    events = collect_logs()
-    print(f"[+] Retrieved {len(events)} logs from Security log")
+from typing import Any
 
-    timeline = []
-    seen = set()
+from config import Config
+from database.db import DatabaseManager
 
-    for event in events:
-        try:
-            raw_text = " ".join(event.StringInserts)
-        except Exception as e:
-            print("[!] Error parsing:", e)
-            raw_text = str(event)
 
-        time = event.TimeGenerated
+def build_timeline(
+    db: DatabaseManager,
+    limit: int = Config.TIMELINE_LIMIT,
+    event_type_filter: str | None = None,
+    severity_filter: str | None = None,
+) -> list[dict[str, Any]]:
+    """Build a unified chronological timeline from stored events, processes, and alerts."""
+    entries: list[dict[str, Any]] = []
 
-        if any(keyword in raw_text.lower() for keyword in [
-            "logon", "login", "failed", "unauthorized", "access denied",
-            "cmd.exe", "powershell", "%%2304", "0xc000006d", "0xc000006e"
-        ]):
-            summary = clean_message(raw_text)
-            key = (summary, time.strftime("%Y-%m-%d %H:%M:%S"))
+    if not event_type_filter or event_type_filter == "Alert":
+        for alert in db.get_alerts(severity=severity_filter, limit=limit):
+            entries.append(
+                {
+                    "timestamp": alert["timestamp"],
+                    "event_type": "Alert",
+                    "source": alert.get("source_info") or "Detection Engine",
+                    "severity": alert["severity"],
+                    "description": f"[{alert['category']}] {alert['title']}",
+                    "details": alert["description"],
+                }
+            )
 
-            if key not in seen:
-                timeline.append((summary, time, raw_text))
-                seen.add(key)
+    if not event_type_filter or event_type_filter == "Failed Logon":
+        if not severity_filter or severity_filter in ("Low", "Info"):
+            for ev in db.get_security_events(limit=limit):
+                source = ev.get("source_ip") or ev.get("workstation") or "Unavailable IP"
+                user = ev.get("username") or "Unavailable"
+                entries.append(
+                    {
+                        "timestamp": ev["timestamp"],
+                        "event_type": "Failed Logon",
+                        "source": f"{source} ({user})",
+                        "severity": "Low",
+                        "description": ev.get("raw_summary")
+                        or f"Windows Event ID {ev['event_id']}",
+                        "details": ev.get("failure_reason") or "",
+                    }
+                )
 
-    # Sort and return only the latest 20
-    timeline.sort(key=lambda x: x[1], reverse=True)
-    return timeline[:20]
+    if not event_type_filter or event_type_filter == "Suspicious Process":
+        for proc in db.get_suspicious_process_history(limit=limit):
+            if severity_filter and proc.get("severity") != severity_filter:
+                continue
+            entries.append(
+                {
+                    "timestamp": proc["timestamp"],
+                    "event_type": "Suspicious Process",
+                    "source": f"{proc['name']} (PID {proc['pid']})",
+                    "severity": proc.get("severity") or "Medium",
+                    "description": proc.get("explanation")
+                    or "Suspicious process indicator observed.",
+                    "details": proc.get("cmdline") or proc.get("exe_path") or "",
+                }
+            )
+
+    entries.sort(key=lambda item: item["timestamp"], reverse=True)
+    return entries[:limit]

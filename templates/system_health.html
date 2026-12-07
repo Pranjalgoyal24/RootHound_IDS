@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}System Health | {{ app_name }}{% endblock %}
+{% block breadcrumb %}System Health &amp; Rules{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>System Health &amp; Detection Configuration</h1>
+    <p class="subtitle">Host resource telemetry, Windows Event Log readiness, and tunable brute-force thresholds.</p>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Operating System</span>
+    </div>
+    <div class="kpi-value">{{ health.os_name }}</div>
+    <div class="kpi-meta">{{ health.os_details }}</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">CPU Utilization</span>
+    </div>
+    <div class="kpi-value tabular">{{ health.cpu_percent }}%</div>
+    <div class="progress-track">
+      <div class="progress-fill" data-pct="{{ health.cpu_percent }}"></div>
+    </div>
+    <div class="kpi-meta">{{ health.cpu_cores_physical }} physical / {{ health.cpu_cores_logical }} logical cores</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">RAM Utilization</span>
+    </div>
+    <div class="kpi-value tabular">{{ health.ram_percent }}%</div>
+    <div class="progress-track">
+      <div class="progress-fill" data-pct="{{ health.ram_percent }}"></div>
+    </div>
+    <div class="kpi-meta tabular">{{ health.ram_used_gb }} / {{ health.ram_total_gb }} GB</div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-top">
+      <span class="kpi-label">Disk ({{ health.disk_mount }})</span>
+    </div>
+    <div class="kpi-value tabular">{{ health.disk_percent }}%</div>
+    <div class="progress-track">
+      <div class="progress-fill" data-pct="{{ health.disk_percent }}"></div>
+    </div>
+    <div class="kpi-meta tabular">{{ health.disk_used_gb }} / {{ health.disk_total_gb }} GB</div>
+  </div>
+</section>
+
+<section class="grid-2">
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Monitoring Service Readiness</h2>
+        <span class="panel-sub">Host identity and Event Log status</span>
+      </div>
+    </div>
+    <table>
+      <tbody>
+        <tr><th>Hostname</th><td class="mono">{{ health.hostname }}</td></tr>
+        <tr><th>Architecture / Python</th><td class="mono">{{ health.architecture }} / Python {{ health.python_version }}</td></tr>
+        <tr><th>System Boot Time</th><td class="mono tabular">{{ health.boot_time }}</td></tr>
+        <tr><th>Event Log Status</th><td>{{ health.monitoring_status }}</td></tr>
+        <tr><th>Last Collection</th><td class="mono tabular">{{ health.last_collection_at }}</td></tr>
+        <tr><th>Collection Message</th><td>{{ health.last_collection_message }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <div class="panel-title-wrap">
+        <h2>Detection &amp; Collection Thresholds</h2>
+        <span class="panel-sub">Persisted locally in SQLite app_settings</span>
+      </div>
+    </div>
+    <form method="post" action="{{ url_for('web.update_thresholds_route') }}" class="filter-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="field">
+        Failed Logon Threshold
+        <input type="number" name="brute_force_threshold" min="1" max="1000" value="{{ settings.brute_force_threshold }}">
+      </label>
+      <label class="field">
+        Window (minutes)
+        <input type="number" name="brute_force_window_minutes" min="1" max="1440" value="{{ settings.brute_force_window_minutes }}">
+      </label>
+      <label class="field">
+        Event Log Read Limit
+        <input type="number" name="event_log_limit" min="10" max="5000" value="{{ settings.event_log_limit }}">
+      </label>
+      <button type="submit" class="btn btn-primary">Save Settings</button>
+    </form>
+  </div>
+</section>
+
+<div class="panel">
+  <div class="panel-header">
+    <div class="panel-title-wrap">
+      <h2>Active Detection Rules</h2>
+      <span class="panel-sub">Deterministic rule definitions loaded into SQLite</span>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Rule Key</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Severity</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rule in rules %}
+          <tr>
+            <td class="mono">{{ rule.rule_key }}</td>
+            <td><strong>{{ rule.name }}</strong></td>
+            <td>{{ rule.category }}</td>
+            <td><span class="badge badge-{{ rule.severity|lower }}">{{ rule.severity }}</span></td>
+            <td>{{ rule.description }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
